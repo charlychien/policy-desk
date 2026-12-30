@@ -1,0 +1,22 @@
+{
+  "name": "local-policy-desk",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "maintenance": "node src/maintenance.js",
+    "test": "node --test",
+    "check": "node --check src/server.js && node --check src/analysis.js && node --check src/azure.js && node --check src/model.js && node --check src/facets.js && node --check src/estate.js && node --check src/dashboard.js && node --check src/store.js && node --check src/maintenance.js && node --check src/collector.js && node --check src/auth.js && node --check src/access.js && node --check public/app.js && node --check public/i18n.js && node --check public/theme.js && node --check scripts/scm-access.mjs"
+  },
+  "dependencies": {
+    "@azure/identity": "^4.14.1",
+    "compression": "^1.8.2",
+    "express": "^5.2.1",
+    "helmet": "^8.1.0",
+    "stream-json": "^3.9.1"
+  }
+}

@@ -1,0 +1,9 @@
+node_modules/
+data/
+test/
+infra/
+scripts/
+.azure/
+.env*
+*.log
+*.sqlite*
