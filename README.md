@@ -1,88 +1,88 @@
-# Policy Desk — 私有網路上的 Azure Policy 版本管理
+# Policy Desk: Azure Policy version management on a private network
 
-[English](README.en.md) | **繁體中文**
+**English** | [繁體中文](README.zh-TW.md)
 
-Node.js + Express，部署到 Azure App Service (Linux)，以 `azd` 安裝。中英文介面（預設英文）；對 Azure Policy 只做 GET。
+Node.js + Express, hosted on Azure App Service (Linux) and installed with `azd`. The UI is available in English (default) and Traditional Chinese. It only issues GET requests against Azure Policy.
 
-- **只能從私有網路連線**：Private Endpoint，`publicNetworkAccess: Disabled`。這是部署後的預設值；想不經 VPN 快速從管理端開網站或上傳程式，需另外[開放指定的公網 IP](#開放指定公網-ip-連入選用)。
-- **不需人工擷取**：App 以 system-assigned Managed Identity 經 ARM 讀取，啟動時與每 6 小時自動擷取，內容改變才建立新版本。
-- **只有被指派的人能開啟**：App Service 驗證 (Microsoft Entra ID) 辨認使用者，再由 web app 上的 **Azure RBAC 角色**決定能否進入；無 client secret（使用受控識別的 federated credential）。
-- **AI 按需解讀**：同一套 `azd` 範本建立專用 Azure OpenAI 資源、模型部署及 Private Endpoint；模型公網存取與金鑰驗證均停用。
+- **Private network only:** Private Endpoint, `publicNetworkAccess: Disabled`. This is the default after deployment; to open the site or upload code quickly from an admin machine without VPN, you must [allow specific public IPs](#allowing-specific-public-ips-optional).
+- **No manual collection:** the app reads through ARM with its system-assigned managed identity, at startup and every 6 hours. A new version is saved only when the content changes.
+- **Assigned people only:** App Service authentication (Microsoft Entra ID) identifies the user, and **Azure RBAC roles** on the web app decide whether they get in. No client secret (the managed identity is used as a federated credential).
+- **AI explanations on demand:** the same `azd` template creates a dedicated Azure OpenAI resource, a model deployment and a Private Endpoint. Public network access and key authentication are disabled on the model resource.
 
-> 人員在 web app 的 **Access control (IAM)** 管理，不需要到 Enterprise applications 指派。
+> Manage people under **Access control (IAM)** on the web app, not under Enterprise applications.
 
-## 系統介面
+## The interface
 
-左側是功能選單，右上角可切換中文／English 與日間／夜間模式。以下截圖使用**本機的範例資料**，訂閱名稱、ID 與策略都是虛構的。
+The menu is on the left; language and light/dark mode switches are at the top right. The screenshots use **local sample data**: subscription names, IDs and policies are fictional.
 
-| 頁面 | 用途 |
+| Page | What it is for |
 |---|---|
-| [總覽](#總覽) | 最新數量、策略儀表板、最新變更 |
-| [策略清單](#策略清單) | 搜尋、篩選各訂閱的策略 |
-| [版本差異](#版本差異) | 比較兩次擷取之間改了什麼 |
-| [風險提醒](#風險提醒) | 官方汰除、讀不到的定義、即將到期的豁免 |
-| [版本紀錄](#版本紀錄) | 歷次快照與 JSON 匯出 |
-| [審查追蹤](#審查追蹤) | 負責人、審查狀態與操作紀錄 |
-| [手動擷取](#手動擷取) | 立即撈取指定範圍（需 Admin） |
-| [系統設定](#系統設定) | 自動擷取間隔與擷取範圍 |
+| [Overview](#overview) | Current counts, policy dashboard, latest changes |
+| [Policies](#policies) | Search and filter the policies of each subscription |
+| [Changes](#changes) | What changed between two captures |
+| [Risks](#risks) | Deprecated or unreadable definitions, expiring exemptions |
+| [History](#history) | All snapshots and JSON export |
+| [Reviews](#reviews) | Owners, review status and audit log |
+| [Manual capture](#manual-capture) | Capture a specific scope now (Admin) |
+| [Settings](#settings-page) | Capture interval and captured scopes |
 
-「使用說明」頁另外說明判讀原則與限制。
+The Help page in the app explains how to read the data and its limits.
 
-### 總覽
+### Overview
 
-儀表板依訂閱、效果、官方類別、指派層級、強制模式與審查狀態畫圖；點任一項目即可交叉篩選其他圖表。下方還有指派數量趨勢、明細與最新變更。
+The dashboard charts assignments by subscription, effect, official category, assignment level, enforcement mode and review status. Click any item to cross-filter the other charts. An assignment count trend, a detail table and the latest changes follow.
 
-![總覽與策略儀表板](docs/screenshots/overview.png)
+![Overview and policy dashboard](docs/screenshots/en/overview.png)
 
-英文介面搭配夜間模式：
+Dark mode:
 
-![Overview in English with dark mode](docs/screenshots/overview-dark-en.png)
+![Overview in dark mode](docs/screenshots/overview-dark-en.png)
 
-### 策略清單
+### Policies
 
-選擇快照與類型 (Assignments、Definitions、Initiatives、Exemptions)，用關鍵字或進階篩選找策略；「檢視／審查」可看原始 JSON 並記錄審查結果。
+Pick a snapshot and a type (Assignments, Definitions, Initiatives, Exemptions), then search or use the advanced filters. "View / review" shows the raw JSON and records a review.
 
-![策略清單](docs/screenshots/inventory.png)
+![Policies](docs/screenshots/en/inventory.png)
 
-### 版本差異
+### Changes
 
-預設比較全部訂閱的兩個擷取時間點，列出新增、修改與本次未見的項目；也可改成單一範圍比較，並匯出差異 JSON。
+By default, compares two capture times across all subscriptions and lists added, modified and no-longer-seen items. You can also compare a single scope, and export the differences as JSON.
 
-![版本差異比對](docs/screenshots/compare.png)
+![Compare versions](docs/screenshots/en/compare.png)
 
-### 風險提醒
+### Risks
 
-列出官方 metadata 標示汰除的定義、讀不到的定義，以及已到期或 30 天內到期的豁免。
+Lists definitions that official metadata marks as deprecated, definitions that cannot be read, and exemptions that have expired or expire within 30 days.
 
-![風險提醒](docs/screenshots/lifecycle.png)
+![Risks](docs/screenshots/en/lifecycle.png)
 
-### 版本紀錄
+### History
 
-每次內容有變動就保存一個版本，附 SHA-256，可下載單一版本或整個工作區的 JSON。
+A version is saved whenever the content changes, with a SHA-256. Download one version or the whole workspace as JSON.
 
-![版本紀錄](docs/screenshots/history.png)
+![History](docs/screenshots/en/history.png)
 
-### 審查追蹤
+### Reviews
 
-顯示哪一條策略由誰負責、目前狀態、到期日與套用的訂閱，下方是操作稽核歷程。
+Shows who owns each policy, its status, due date and the subscriptions it applies to, followed by the audit log.
 
-![審查追蹤](docs/screenshots/audit.png)
+![Reviews](docs/screenshots/en/audit.png)
 
-### 手動擷取
+### Manual capture
 
-系統會依排程自動擷取；需要立即取得最新設定，或保存特定範圍的版本時才使用。只有 Admin 看得到。
+Captures run on a schedule; use this page only to get the latest settings immediately or to save a version of a specific scope. Visible to Admins only.
 
-![手動擷取](docs/screenshots/manual.png)
+![Manual capture](docs/screenshots/en/manual.png)
 
-### 系統設定
+### Settings page
 
-設定自動擷取間隔（1–168 小時），查看下次擷取時間與各訂閱的擷取狀態。修改需要 Admin。
+Set the automatic capture interval (1–168 hours) and see the next capture time and the status of each subscription. Changing it requires Admin. (The sample screenshot has no schedule running, so the next capture reads "Not scheduled yet".)
 
-![系統設定](docs/screenshots/settings.png)
+![Settings](docs/screenshots/en/settings.png)
 
-## 部署前提
+## Prerequisites
 
-- 工具：Azure Developer CLI (`azd`)、Azure CLI、Node.js 22.13 以上。Windows 可用：
+- Tools: Azure Developer CLI (`azd`), Azure CLI, Node.js 22.13 or later. On Windows:
 
   ```powershell
   winget install Microsoft.Azd
@@ -90,17 +90,17 @@ Node.js + Express，部署到 Azure App Service (Linux)，以 `azd` 安裝。中
   winget install OpenJS.NodeJS.LTS
   ```
 
-- 部署者可在訂閱建立資源、自訂角色與角色指派（例如 Owner，或 Contributor 加 User Access Administrator），並可在 Entra 建立 App registration。
-- 目標區域有 App Service B1 配額（不足時換區域，或設定 `APP_SERVICE_SKU`）。
-- 目標區域與訂閱須有指定模型及部署類型的可用性與配額；模型、Private Endpoint 等會產生額外費用。預設為 Korea Central 的 `gpt-5.4-mini`、`DataZoneStandard`；使用前請核對模型版本、區域和資料處理要求。
-- App 與模型資源預設同區，但 `DataZoneStandard` 的提示和回應可能在亞太資料區的其他地區處理，不保證只在韓國推論。Private Endpoint 保護 App 到模型端點的連線，並不改變模型的資料處理區域。若必須限制資料處理地理區域，請先評估可用的區域型 SKU 與費用。
-- **`azd deploy` 必須在能以私有 IP 連到此 App 的機器上執行**（VPN／ExpressRoute／VNet 內的 jumpbox 或 self-hosted agent），因為部署端點 (SCM) 同樣不對外。`azd provision` 不受此限制。辦公室或家裡的一般電腦請看[從 VNet 外部署](#從-vnet-外部署選用)。
+- The deployer can create resources, custom roles and role assignments in the subscription (for example Owner, or Contributor plus User Access Administrator), and can create an app registration in Entra.
+- The target region has App Service B1 quota (otherwise change region or set `APP_SERVICE_SKU`).
+- The target region and subscription have availability and quota for the chosen model and deployment type. The model, Private Endpoints and other resources cost extra. The defaults are `gpt-5.4-mini` with `DataZoneStandard` in Korea Central; check model version, region and data processing requirements before use.
+- The app and model resources share a region by default, but `DataZoneStandard` prompts and responses may be processed elsewhere in the Asia Pacific data zone, so inference is not guaranteed to stay in Korea. The Private Endpoint protects the connection from the app to the model endpoint; it does not change where data is processed. If you must restrict the processing geography, check the available regional SKUs and their cost first.
+- **`azd deploy` must run on a machine that reaches the app through its private IP** (VPN, ExpressRoute, or a jumpbox or self-hosted agent in the VNet), because the deployment (SCM) endpoint is private too. `azd provision` has no such restriction. From an ordinary office or home computer, see [Deploying from outside the VNet](#deploying-from-outside-the-vnet-optional).
 
-## 部署
+## Deploy with azd
 
-以下指令都在專案資料夾（有 `azure.yaml` 的那一層）執行。
+Run every command in the project folder (the one containing `azure.yaml`).
 
-### 1. 登入
+### 1. Sign in
 
 ```powershell
 azd auth login --tenant-id <tenant-id>
@@ -108,7 +108,7 @@ az login --tenant <tenant-id>
 az account set --subscription <subscription-id>
 ```
 
-### 2. 建立 azd 環境
+### 2. Create the azd environment
 
 ```powershell
 azd env new policy-desk
@@ -116,112 +116,112 @@ azd env set AZURE_SUBSCRIPTION_ID <subscription-id>
 azd env set AZURE_LOCATION koreacentral
 ```
 
-資源群組名稱為 `rg-<環境名稱>`。
+The resource group is named `rg-<environment-name>`.
 
-### 3. 選用設定
+### 3. Optional settings
 
-不設定也能部署。完整清單見[設定](#設定azd-env-set)。
+The deployment works without them. See [Configuration](#configuration-azd-env-set) for the full list.
 
 ```powershell
-# 模型區域不支援預設 SKU 時，明確指定符合資料駐留要求的其他區域：
+# If the default model SKU is not available in your region, choose another one that meets your data residency rules:
 # azd env set AZURE_OPENAI_LOCATION "<model-region>"
 
-# 建議：使用使用者原本就連得到的 VNet（subnet 與 private DNS zone 的完整 resource ID）
+# Recommended: use a VNet your users can already reach (full resource IDs of subnets and private DNS zones)
 azd env set EXISTING_PRIVATE_ENDPOINT_SUBNET_ID "/subscriptions/.../subnets/snet-pe"
 azd env set EXISTING_INTEGRATION_SUBNET_ID "/subscriptions/.../subnets/snet-app-integration"
 azd env set EXISTING_PRIVATE_DNS_ZONE_ID "/subscriptions/.../privateDnsZones/privatelink.azurewebsites.net"
 azd env set EXISTING_OPENAI_DNS_ZONE_ID "/subscriptions/.../privateDnsZones/privatelink.openai.azure.com"
 
-# 使用者或群組的 object ID，逗號分隔（部署者本人自動取得 Admin）
+# Object IDs of users or groups, comma separated (the deployer gets Admin automatically)
 azd env set READER_PRINCIPAL_IDS "<object-id>,<object-id>"
 ```
 
-若未指定既有 subnet，範本會建立一個**獨立的新 VNet**；您必須自行以 peering／VPN 讓部署機與使用者連得到它。
-若指定既有 Private Endpoint subnet，也必須指定同一 VNet 內**不同的** App Service 整合 subnet；該 subnet 須適合 App Service 整合並委派給 `Microsoft.Web/serverFarms`。使用既有 DNS zone 時，須由網路管理者確認 zone 已連結到 App 的 VNet，且自訂 DNS 能正確解析。
+Without an existing subnet, the template creates a **new, isolated VNet**; you must connect your deployment machine and users to it with peering or VPN.
+With an existing Private Endpoint subnet you must also give a **different** App Service integration subnet in the same VNet, suitable for App Service integration and delegated to `Microsoft.Web/serverFarms`. With existing DNS zones, have your network administrator confirm that the zones are linked to the app's VNet and that custom DNS resolves them.
 
-### 4. 部署
+### 4. Deploy
 
-在連得到私有網路的機器上，一個指令完成建立資源 (provision) 與上傳程式 (deploy)：
+On a machine that reaches the private network, one command creates the resources (provision) and uploads the code (deploy):
 
 ```powershell
 azd up
 ```
 
-從 VNet 外執行 `azd up` 時，資源會建立成功，但上傳程式會得到 `403 Ip Forbidden`，請改用下一節的步驟。
+If you run `azd up` from outside the VNet, the resources are created but the upload fails with `403 Ip Forbidden`; use the steps in the next section.
 
-### 5. 確認結果
+### 5. Check the result
 
 ```powershell
 azd env get-value WEB_APP_URL
 ```
 
-從私有網路開啟網址並登入。部署者是 Admin。啟動後會立即擷取一次，完成前頁面每 10 秒自動更新。其他使用者的權限見[存取權](#存取權azure-rbac)。
+Open the URL from the private network and sign in. The deployer is an Admin. A capture runs right after startup, and the page refreshes every 10 seconds until it finishes. For other users, see [Access](#access-azure-rbac).
 
-### 6. 之後的更新
+### 6. Later updates
 
-| 情況 | 指令 |
+| Situation | Command |
 |---|---|
-| 只改程式 | `azd deploy` |
-| 改了 `azd env` 設定或 `infra\` | `azd provision --preview` 看過變更後，執行 `azd provision` |
-| 兩者都改 | `azd up` |
+| Code changes only | `azd deploy` |
+| `azd env` settings or `infra\` changed | Review with `azd provision --preview`, then run `azd provision` |
+| Both | `azd up` |
 
-- `azd provision` 會以範本內容覆蓋 App 的應用程式設定，並把公用網路存取設回 Disabled；在入口網站手動改過的項目要重新確認。
-- `azd env` 的設定存在本機 `.azure\`。換電腦部署前要重新 `azd env set`，否則會套回預設值（例如 `POLICY_SCOPES` 變回只抓目前訂閱）。
+- `azd provision` overwrites the app settings with what the template declares and sets public network access back to Disabled. Re-check anything you changed by hand in the portal.
+- `azd env` settings are stored locally in `.azure\`. On another computer, set them again before deploying, or the defaults apply (for example, `POLICY_SCOPES` falls back to the current subscription only).
 
-### 重新建立環境時
+### Rebuilding the environment
 
-刪除後重建，或改用新的環境名稱／區域時，web app 會得到**新的 Managed Identity**：
+If you delete and recreate it, or use a new environment name or region, the web app gets a **new managed identity**:
 
-- 手動授予的權限（management group 或 tenant 的角色指派）要重新指派。
-- web app 上給使用者的 Reader／Admin 角色要重新指派。
-- 快照與審查備註存在舊 App 上，刪除前先到「版本紀錄 → 匯出完整工作區 JSON」。
+- Re-grant any roles you assigned by hand (management group or tenant scope).
+- Re-assign the Reader and Admin roles to users on the web app.
+- Snapshots and review notes live in the old app. Before deleting it, use History → "Export whole workspace (JSON)".
 
-## 從 VNet 外部署（選用）
+## Deploying from outside the VNet (optional)
 
-`scripts/scm-access.mjs` 會在部署期間暫時啟用公用網路存取，並只放行部署機 IP 連部署端點 (SCM)。主站靠預設 `Deny` 擋下公網；**若主站存取限制裡另有 Allow 規則，那些 IP 在開放期間可以連到登入頁**，執行前請先檢查。它**不是 azd hook**，需手動執行。
+`scripts/scm-access.mjs` temporarily enables public network access during a deployment and allows only your IP on the deployment (SCM) endpoint. The main site stays blocked by its default `Deny`. **If the main site has any other Allow rule, those IPs can reach the sign-in page while access is open**, so check first. It is **not an azd hook**; run it manually.
 
 ```powershell
 az login
 $env:ALLOW_TEMPORARY_SCM_ACCESS = "true"
-# $env:DEPLOYER_IP = "203.0.113.10"   # 未設定時向 api.ipify.org 查詢
+# $env:DEPLOYER_IP = "203.0.113.10"   # looked up via api.ipify.org when unset
 azd provision
 foreach ($n in 'AZURE_SUBSCRIPTION_ID','AZURE_RESOURCE_GROUP','WEB_APP_NAME') { Set-Item "env:$n" (azd env get-value $n) }
 node scripts/scm-access.mjs open
 azd deploy
-node scripts/scm-access.mjs close   # 部署失敗也一定要執行
+node scripts/scm-access.mjs close   # run this even if the deployment fails
 ```
 
-執行完請到入口網站確認公用網路存取為 Disabled。之後只更新程式時，略過 `azd provision`，其餘相同。
+Afterwards, confirm in the portal that public network access is Disabled. For later code-only updates, skip `azd provision`.
 
-## 開放指定公網 IP 連入（選用）
+## Allowing specific public IPs (optional)
 
-管理者想快速連線、或要限定某個固定 IP（例如辦公室）時使用。需要**同時**開啟公用網路存取並加入 IP 允許規則。這會讓網站多一個公網入口，不需要時請關閉。
+Use this when an administrator needs quick access, or access must be limited to a fixed IP such as the office. You need **both** public network access enabled and an IP allow rule. It adds a public entry point to the site, so turn it off when you do not need it.
 
-| 要做的事 | 需要開公網 IP 嗎 |
+| Task | Public IP rule needed? |
 |---|---|
-| `azd provision`、入口網站改設定、`az` 管理指令 | 不需要（走 Azure Resource Manager） |
-| 從公網開啟網站 | 需要，網站的規則 |
-| 從公網執行 `azd deploy` | 需要，部署端點 (SCM) 的規則 |
+| `azd provision`, changing settings in the portal, `az` management commands | No (they go through Azure Resource Manager) |
+| Opening the site from the internet | Yes, a rule on the site |
+| Running `azd deploy` from the internet | Yes, a rule on the deployment (SCM) endpoint |
 
-先加規則，再開公用網路存取：
+Add the rules first, then enable public network access:
 
 ```powershell
 $rg  = azd env get-value AZURE_RESOURCE_GROUP
 $app = azd env get-value WEB_APP_NAME
-$ip  = "203.0.113.10/32"   # 換成您的對外 IP
+$ip  = "203.0.113.10/32"   # replace with your public IP
 
-# 網站
+# Site
 az webapp config access-restriction add -g $rg -n $app --rule-name admin-ip --action Allow --ip-address $ip --priority 200
-# 部署端點（要從這個 IP 執行 azd deploy 才需要）
+# Deployment endpoint (only if you run azd deploy from this IP)
 az webapp config access-restriction add -g $rg -n $app --scm-site true --rule-name admin-ip --action Allow --ip-address $ip --priority 200
 
 az webapp update -g $rg -n $app --set publicNetworkAccess=Enabled
 
-# 確認只有預期的 Allow 規則
+# Check that only the Allow rules you expect exist
 az webapp config access-restriction show -g $rg -n $app
 ```
 
-不用時關閉：
+To close it again:
 
 ```powershell
 az webapp update -g $rg -n $app --set publicNetworkAccess=Disabled
@@ -229,37 +229,37 @@ az webapp config access-restriction remove -g $rg -n $app --rule-name admin-ip
 az webapp config access-restriction remove -g $rg -n $app --scm-site true --rule-name admin-ip
 ```
 
-- IP 規則只管公網入口；經 Private Endpoint 的連線不受影響。
-- 開放 IP 後，仍要 Microsoft Entra 登入且有 Policy Desk 角色才能使用。
-- 這是 Linux app，變更 `publicNetworkAccess` 會重新啟動。
-- `azd provision` 和 `scm-access.mjs close` 都會把公用網路存取設回 Disabled，需要時重新開啟，並確認規則還在。
-- 對外 IP 會隨網路環境改變，連不上時先確認目前的 IP。
+- IP rules apply to the public entry point only; connections through the Private Endpoint are not affected.
+- With an IP allowed, users still need Microsoft Entra sign-in and a Policy Desk role.
+- This is a Linux app, so changing `publicNetworkAccess` restarts it.
+- Both `azd provision` and `scm-access.mjs close` set public network access back to Disabled; enable it again when needed and check that your rules are still there.
+- Your public IP changes with your network; check it first if you cannot connect.
 
-官方文件：[App Service access restrictions](https://learn.microsoft.com/en-us/azure/app-service/overview-access-restrictions)、[App Service private endpoint](https://learn.microsoft.com/en-us/azure/app-service/overview-private-endpoint)、[控制平面與資料平面](https://learn.microsoft.com/en-us/azure/azure-resource-manager/management/control-plane-and-data-plane)。
+Official documentation: [App Service access restrictions](https://learn.microsoft.com/en-us/azure/app-service/overview-access-restrictions), [App Service private endpoint](https://learn.microsoft.com/en-us/azure/app-service/overview-private-endpoint), [control plane and data plane](https://learn.microsoft.com/en-us/azure/azure-resource-manager/management/control-plane-and-data-plane).
 
-## 部署常見問題
+## Troubleshooting a deployment
 
-| 現象 | 原因與處理 |
+| Symptom | Cause and fix |
 |---|---|
-| `azd deploy` 出現 `403 Ip Forbidden` | 本機 IP 連不到部署端點。改在私有網路執行，或照[從 VNet 外部署](#從-vnet-外部署選用)。 |
-| `Authorization_RequestDenied` | 沒有建立 app registration 的權限，見[下方說明](#租戶不允許建立-app-registration-時)。 |
-| 模型部署失敗（配額或區域） | 調整 `AZURE_OPENAI_LOCATION`、`AZURE_OPENAI_DEPLOYMENT_SKU` 或 `AZURE_OPENAI_CAPACITY` 後重跑 `azd provision`。 |
-| App Service 配額不足 | 換 `AZURE_LOCATION`，或設定 `APP_SERVICE_SKU`。 |
-| 只看到一個訂閱 | 預設只抓部署所在的訂閱，見[涵蓋整個 tenant 的訂閱](#涵蓋整個-tenant-的訂閱)。 |
-| 登入後出現 403 | 帳號沒有 Policy Desk 角色（訂閱 Owner 也一樣），見[存取權](#存取權azure-rbac)。 |
-| 瀏覽器打不開網站 | 不在私有網路，或 `privatelink.azurewebsites.net` 的 DNS 沒有解析到 Private Endpoint。 |
+| `azd deploy` returns `403 Ip Forbidden` | Your IP cannot reach the deployment endpoint. Run from the private network, or follow [Deploying from outside the VNet](#deploying-from-outside-the-vnet-optional). |
+| `Authorization_RequestDenied` | You may not create app registrations; see [below](#when-you-cannot-create-app-registrations). |
+| Model deployment fails (quota or region) | Adjust `AZURE_OPENAI_LOCATION`, `AZURE_OPENAI_DEPLOYMENT_SKU` or `AZURE_OPENAI_CAPACITY` and rerun `azd provision`. |
+| Not enough App Service quota | Change `AZURE_LOCATION` or set `APP_SERVICE_SKU`. |
+| Only one subscription appears | By default only the deployment subscription is captured; see [Covering all subscriptions](#covering-all-subscriptions-in-the-tenant). |
+| 403 after signing in | The account has no Policy Desk role (subscription Owners included); see [Access](#access-azure-rbac). |
+| The site does not open | You are not on the private network, or DNS for `privatelink.azurewebsites.net` does not resolve to the Private Endpoint. |
 
-## Azure Policy 讀取權限
+## Azure Policy read permission
 
-範本建立自訂角色 `Policy Desk Policy Read (…)`，只含 Azure Policy 物件與訂閱清單的讀取動作，並在**部署所在的訂閱**指派給 web app 的 system-assigned identity（僅當 `POLICY_SCOPES` 包含該訂閱或其 resource group 時；resource group scope 也需要訂閱層級的指派，才能讀取 definitions）。
+The template creates the custom role `Policy Desk Policy Read (…)`, containing only read actions for Azure Policy objects and the subscription list, and assigns it to the web app's system-assigned identity on the **deployment subscription** (only when `POLICY_SCOPES` includes that subscription or one of its resource groups; a resource group scope also needs the subscription-level assignment to read definitions).
 
-其他訂閱或 management group 的 scope 需另行授權，身分以 `azd env get-value WEB_APP_PRINCIPAL_ID` 取得。授權前該 scope 的擷取會失敗並每 5 分鐘重試。定義在 management group 且未出現在訂閱清單中的 definition 會標示為無法存取。
+Other subscriptions or management groups need their own grant; get the identity with `azd env get-value WEB_APP_PRINCIPAL_ID`. Until granted, captures of that scope fail and retry every 5 minutes. A definition in a management group that is not in the subscription's list is marked as not accessible.
 
-## 涵蓋整個 tenant 的訂閱
+## Covering all subscriptions in the tenant
 
-設定 `POLICY_SCOPES=all-subscriptions` 後，每次排程擷取都會列舉 web app 身分讀得到、同一 tenant 且狀態為 Enabled 的訂閱（版本以訂閱名稱命名），新增訂閱不需重新部署。也可同時列出其他 scope，以逗號分隔。分兩步設定：
+With `POLICY_SCOPES=all-subscriptions`, each scheduled capture lists every Enabled subscription in the same tenant that the web app identity can read (versions are named after the subscription), so new subscriptions need no redeployment. You may list other scopes as well, comma separated. Two steps:
 
-1. 在 **tenant root management group** 授權一次（範本不會代為執行；需要在該範圍可建立角色與指派，Global Administrator 需先啟用 [Elevate access](https://learn.microsoft.com/azure/role-based-access-control/elevate-access-global-admin)）。把下列內容存成 `tenant-role.json`，`<tenant-id>` 換成租戶 ID：
+1. Grant once on the **tenant root management group**. The template does not do this for you; you need permission to create roles and assignments there (a Global Administrator must first [elevate access](https://learn.microsoft.com/azure/role-based-access-control/elevate-access-global-admin)). Save the following as `tenant-role.json`, replacing `<tenant-id>`:
 
 ```json
 {
@@ -283,79 +283,79 @@ az role definition create --role-definition '@tenant-role.json'
 az role assignment create --assignee-object-id (azd env get-value WEB_APP_PRINCIPAL_ID) --assignee-principal-type ServicePrincipal --role "Policy Desk Tenant Policy Read" --scope "/providers/Microsoft.Management/managementGroups/<tenant-id>"
 ```
 
-2. 開啟自動列舉：
+2. Turn on discovery:
 
 ```powershell
 azd env set POLICY_SCOPES all-subscriptions
 azd provision
 ```
 
-不需要涵蓋整個 tenant，或沒有 root 的授權權限時，可把步驟 1 換成在某個 management group 指派內建 `Reader`，只會抓到它底下的訂閱。`Reader` 能讀取所有資源，範圍比上面的自訂角色大。
+If you do not need the whole tenant, or cannot grant at the root, replace step 1 with the built-in `Reader` role on a management group; only subscriptions under it are captured. `Reader` can read all resources, so it is broader than the custom role above.
 
 ```powershell
 az role assignment create --assignee-object-id (azd env get-value WEB_APP_PRINCIPAL_ID) --assignee-principal-type ServicePrincipal --role Reader --scope "/providers/Microsoft.Management/managementGroups/<management-group-id>"
 ```
 
-注意事項：
+Note:
 
-- 任何有 Policy Desk Reader 角色的人都能看到**所有**被擷取訂閱的策略，即使他本人對該訂閱沒有 Azure 權限。
-- 每個訂閱的快照都包含完整內建定義清單，訂閱多時儲存量與擷取時間會成倍增加；部署前請評估。重啟後第一次擷取要逐一驗證各訂閱的舊版本，期間頁面回應會變慢。
+- Anyone with the Policy Desk Reader role sees the policies of **all** captured subscriptions, even without Azure permissions on them.
+- Every subscription's snapshot contains the full built-in definition list, so storage and capture time grow with the number of subscriptions; assess this before deploying. The first capture after a restart verifies each subscription's previous version one by one, and pages respond more slowly meanwhile.
 
-## 租戶不允許建立 app registration 時
+## When you cannot create app registrations
 
-部署失敗並出現 `Authorization_RequestDenied` 代表您的帳號不能建立 app registration。擇一：
+A deployment failing with `Authorization_RequestDenied` means your account cannot create app registrations. Either:
 
-1. 請管理員指派 [Application Developer](https://learn.microsoft.com/entra/identity/role-based-access-control/permissions-reference#application-developer) 角色（或以 PIM 啟用），再執行 `azd provision`。
-2. `azd env set CREATE_ENTRA_APP false` 後部署。此時沒有登入功能，網站拒絕所有請求（仍會擷取資料）。之後請管理員建立單一租戶 app registration：啟用 ID token、redirect URI `https://<app>.azurewebsites.net/.auth/login/aad/callback`，並加上 federated credential（issuer `https://login.microsoftonline.com/<tenant>/v2.0`、subject 為 `azd env get-value AUTH_IDENTITY_PRINCIPAL_ID`、audience `api://AzureADTokenExchange`）。再執行 `azd env set EXISTING_ENTRA_APP_CLIENT_ID <client-id>` 與 `azd provision`。
+1. Ask an administrator for the [Application Developer](https://learn.microsoft.com/entra/identity/role-based-access-control/permissions-reference#application-developer) role (or activate it with PIM), then run `azd provision`.
+2. Run `azd env set CREATE_ENTRA_APP false` and deploy. There is then no sign-in and the site rejects every request (captures still run). Later, have an administrator create a single-tenant app registration: enable ID tokens, set the redirect URI `https://<app>.azurewebsites.net/.auth/login/aad/callback`, and add a federated credential (issuer `https://login.microsoftonline.com/<tenant>/v2.0`, subject from `azd env get-value AUTH_IDENTITY_PRINCIPAL_ID`, audience `api://AzureADTokenExchange`). Then run `azd env set EXISTING_ENTRA_APP_CLIENT_ID <client-id>` and `azd provision`.
 
-## 部署後必做
+## After deploying
 
-通常沒有。登入只用來辨認使用者，使用者第一次登入時可自行同意。若您的租戶**禁止使用者同意**，請管理員到 Enterprise applications → Policy Desk → Permissions → **Grant admin consent**。App 的 client ID：
+Usually nothing. Sign-in only identifies the user, and users can consent on first sign-in. If your tenant **blocks user consent**, ask an administrator to open Enterprise applications → Policy Desk → Permissions → **Grant admin consent**. The app's client ID:
 
 ```powershell
 azd env get-value ENTRA_APP_CLIENT_ID
 ```
 
-## 存取權（Azure RBAC）
+## Access (Azure RBAC)
 
-| 角色（指派在 web app 上） | 可做的事 |
+| Role (assigned on the web app) | Can do |
 |---|---|
-| `Policy Desk Reader (…)` | 檢視、比對、匯出 |
-| `Policy Desk Admin (…)` | 另可手動擷取、寫審查備註、修改擷取間隔、按需執行 AI 解讀 |
+| `Policy Desk Reader (…)` | View, compare, export |
+| `Policy Desk Admin (…)` | Also capture manually, write review notes, change the capture interval, run AI explanations |
 
-在 Azure 入口網站開啟這個 web app → **Access control (IAM)** → Add role assignment，指派給使用者或群組。部署者本人自動取得 Admin；也可用 `ADMIN_PRINCIPAL_IDS`／`READER_PRINCIPAL_IDS` 在部署時指派。
+In the Azure portal, open the web app → **Access control (IAM)** → Add role assignment, and assign users or groups. The deployer gets Admin automatically; `ADMIN_PRINCIPAL_IDS` and `READER_PRINCIPAL_IDS` assign roles at deployment time.
 
-- App 以自己的 Managed Identity 查詢使用者在 web app 上**有效的**角色指派（含上層繼承與群組）。只認這兩個角色：訂閱 Owner 若未被指派，一樣進不去。
-- 租戶內任何帳號都能完成登入，沒有角色者收到 403。查詢失敗時一律拒絕 (503)。
-- 查詢結果快取：移除指派後最久約 5 分鐘失效；新指派約 30 秒後重查（另加 Azure 本身的傳播時間）。
-- 不評估 deny assignment。PIM 的「eligible」指派需啟用後才算。
-- 從環境變數移除 ID **不會**刪除既有指派，請在 IAM 移除。
+- The app uses its own managed identity to query the user's **effective** role assignments on the web app (including inherited and group ones). Only these two roles count: a subscription Owner without them is refused.
+- Any account in the tenant can sign in; accounts without a role get 403. If the lookup fails, access is refused (503).
+- Lookups are cached: removing an assignment takes up to about 5 minutes to apply; a new one is re-checked after about 30 seconds (plus Azure's own propagation time).
+- Deny assignments are not evaluated. PIM "eligible" assignments count only after activation.
+- Removing an ID from the environment variables does **not** delete the assignment; remove it in IAM.
 
-## 設定（`azd env set`）
+## Configuration (`azd env set`)
 
-| 變數 | 預設 | 說明 |
+| Variable | Default | Description |
 |---|---|---|
-| `POLICY_SCOPES` | 目前訂閱 | 逗號分隔的 subscription／resource group／management group scope，或 `all-subscriptions` |
-| `CAPTURE_INTERVAL_HOURS` | `6` | 1–168。這是預設值；在「系統設定」頁儲存過間隔後，以畫面上的值為準（存於資料目錄的 `settings.json`，重新部署後保留） |
-| `APP_SERVICE_SKU` | `B1` | 須支援 Private Endpoint 與 Always On |
-| `AZURE_LOCATION` | `koreacentral` | App 與網路資源的區域 |
-| `ADMIN_PRINCIPAL_IDS`／`READER_PRINCIPAL_IDS` | 空 | 部署時指派角色的使用者或群組 object ID，逗號分隔 |
-| `CREATE_ENTRA_APP` | `true` | 部署者不能建立 app registration 時設 `false` |
-| `EXISTING_ENTRA_APP_CLIENT_ID` | 空 | 管理員代建的 app registration client ID |
-| `EXISTING_PRIVATE_ENDPOINT_SUBNET_ID` | 空 | 使用既有 subnet |
-| `EXISTING_INTEGRATION_SUBNET_ID` | 空 | 使用既有 PE subnet 時必填；同 VNet 的獨立 App Service 整合 subnet |
-| `EXISTING_PRIVATE_DNS_ZONE_ID` | 空 | 使用既有 `privatelink.azurewebsites.net` zone |
-| `EXISTING_OPENAI_DNS_ZONE_ID` | 空 | 使用既有 `privatelink.openai.azure.com` zone |
-| `SKIP_PRIVATE_DNS` | `false` | DNS 紀錄由 Azure Policy 等集中管理時設 `true` |
-| `VNET_ADDRESS_PREFIX`／`PRIVATE_ENDPOINT_SUBNET_PREFIX` | `10.90.0.0/24`／`/27` | 僅新建 VNet 時使用 |
-| `INTEGRATION_SUBNET_PREFIX` | `10.90.0.32/27` | 僅新建 VNet 時使用；不可與其他 subnet 重疊 |
-| `AZURE_OPENAI_LOCATION` | 空（同 `AZURE_LOCATION`） | 新建模型資源的區域；可與 App 不同，私人端點仍在 VNet 區域。請確認資料處理位置、SKU 與配額 |
-| `AZURE_OPENAI_MODEL`／`AZURE_OPENAI_MODEL_VERSION` | `gpt-5.4-mini`／`2026-03-17` | 模型及版本；須支援 structured outputs |
-| `AZURE_OPENAI_DEPLOYMENT`／`AZURE_OPENAI_DEPLOYMENT_SKU`／`AZURE_OPENAI_CAPACITY` | `policy-analysis`／`DataZoneStandard`／`10` | 部署名稱、類型及容量；可用性與計費依區域及配額而異 |
+| `POLICY_SCOPES` | Current subscription | Comma-separated subscription, resource group or management group scopes, or `all-subscriptions` |
+| `CAPTURE_INTERVAL_HOURS` | `6` | 1–168. Only the default: once an interval is saved on the Settings page, that value wins (stored in `settings.json` in the data folder and kept across redeployments) |
+| `APP_SERVICE_SKU` | `B1` | Must support Private Endpoint and Always On |
+| `AZURE_LOCATION` | `koreacentral` | Region of the app and network resources |
+| `ADMIN_PRINCIPAL_IDS` / `READER_PRINCIPAL_IDS` | Empty | Comma-separated object IDs of users or groups to assign at deployment |
+| `CREATE_ENTRA_APP` | `true` | Set to `false` when the deployer cannot create app registrations |
+| `EXISTING_ENTRA_APP_CLIENT_ID` | Empty | Client ID of an app registration an administrator created |
+| `EXISTING_PRIVATE_ENDPOINT_SUBNET_ID` | Empty | Use an existing subnet |
+| `EXISTING_INTEGRATION_SUBNET_ID` | Empty | Required with an existing PE subnet: a separate App Service integration subnet in the same VNet |
+| `EXISTING_PRIVATE_DNS_ZONE_ID` | Empty | Use an existing `privatelink.azurewebsites.net` zone |
+| `EXISTING_OPENAI_DNS_ZONE_ID` | Empty | Use an existing `privatelink.openai.azure.com` zone |
+| `SKIP_PRIVATE_DNS` | `false` | Set to `true` when DNS records are managed centrally, for example by Azure Policy |
+| `VNET_ADDRESS_PREFIX` / `PRIVATE_ENDPOINT_SUBNET_PREFIX` | `10.90.0.0/24` / `/27` | New VNet only |
+| `INTEGRATION_SUBNET_PREFIX` | `10.90.0.32/27` | New VNet only; must not overlap other subnets |
+| `AZURE_OPENAI_LOCATION` | Empty (same as `AZURE_LOCATION`) | Region of the new model resource; may differ from the app, the private endpoint stays in the VNet region. Check data processing location, SKU and quota |
+| `AZURE_OPENAI_MODEL` / `AZURE_OPENAI_MODEL_VERSION` | `gpt-5.4-mini` / `2026-03-17` | Model and version; must support structured outputs |
+| `AZURE_OPENAI_DEPLOYMENT` / `AZURE_OPENAI_DEPLOYMENT_SKU` / `AZURE_OPENAI_CAPACITY` | `policy-analysis` / `DataZoneStandard` / `10` | Deployment name, type and capacity; availability and billing depend on region and quota |
 
-## 本機開發
+## Local development
 
-需要 Node.js 22.13 以上。以目前 `az login` 身分讀取，只綁定 `127.0.0.1`。
+Requires Node.js 22.13 or later. Reads with your current `az login` identity and binds only to `127.0.0.1`.
 
 ```powershell
 npm ci
@@ -364,96 +364,109 @@ $env:POLICY_SCOPES = "/subscriptions/<id>"
 npm start   # http://localhost:4310
 ```
 
-## 功能
+## Features
 
-- 快照保存完整 assignments（含 parameters、notScopes、enforcementMode、overrides、identity）、definitions、initiatives、可讀取 exemptions。
-- 支援 subscription、resource group、management group scope；前兩者可選擇是否包含下層 assignments，上層繼承仍包含。management group 只列出該群組與其上層的 assignments（ARM 要求帶 `$filter`，不含下層訂閱）。
-- resource group 的 definition 清單從其 subscription 讀取；definition 清單因此可能包含未被該 RG 指派使用的 definitions。
-- 自動追蹤 assignment 與 initiative 參照，擷取引用的 definition；所有清單處理 `nextLink`、去除重複 ID；429／5xx 有有限重試與單次 timeout。
-- 不可透過 API 更新／刪除的版本快照、SHA-256 完整性檢查、版本註記。
-- 「全部訂閱」比對（預設，總覽的最新變更也用它）：比較兩個擷取時間點，每個訂閱與自己的舊版本比較，同一筆上層指派的變更只列一次；之前沒有任何訂閱看過的物件列為新增（指本工具第一次看到），讀不到的訂閱列為本次未見。手動擷取的特定範圍用「單一範圍」比對。
-- 同 tenant／scope／擷取模式的新舊快照比對；新增、本次未見、修改，顯示 JSON pointer 路徑與前後值。
-- 「版本差異」優先顯示 Assignment 與 Exemption，並可依物件類型篩選。只改名稱或描述（包含 Definition／Initiative 的參數說明）的項目獨立計數，預設摺疊；不計入設定變更，但仍保留原始前後值、單筆解讀與完整匯出。目標名稱含韓文且同一物件的基準快照有不含韓文的名稱時，清單沿用基準名稱，展開可見目標原文；沒有這樣的基準名稱時不猜譯。這些標示只描述擷取到的差異，不能證明實際策略行為不變。
-- Admin 可在「版本差異」對單筆 Assignment、Exemption、Initiative 或 Definition 按需執行 AI 解讀；程式先計算差異，模型只接收該變更及相關設定，不會修改 Azure。全部訂閱模式選一個具有前後快照的範圍分析，畫面標示該範圍；不同範圍的相關設定可能不同，新納入或消失的範圍若無前後快照則不能執行分析。結果是建議而非合規證明，須核對畫面中的證據。
-- 比較總覽依全部設定差異列出 Assignment、Exemption、Initiative 與 Definition 的新增、修改、本次未見數量及變更類型，不受清單篩選影響。指派分類沿用進階篩選的官方類別、效果與強制模式；豁免摘要顯示豁免類別、相關指派類別與到期日；Initiative／Definition 依成員、規則、參數及治理中繼資料等類型歸納。細節清單顯示前 20 筆並標示其餘數量，統計涵蓋全部設定差異。Admin 可要求 AI 只解讀這份結構化總覽；只有名稱或描述差異時不呼叫整體 AI。AI 的影響判讀須引用對應分類摘要，且不能證明實際生效或合規。
-- 整體分析以一筆精簡的摘要模型呼叫完成；模型限流時會依服務建議等待並有限次重試。分析在背景執行，同一執行個體一次只能執行一項整體分析；結果只保留於記憶體 30 分鐘，重新啟動後需重新執行。清單篩選不影響分析範圍；特定 Policy 的詳細判讀仍使用「解讀此變更」。
-- AI 解讀依執行時的介面語言產生英文或繁體中文；切換語言後需重新執行分析，原始證據與資源名稱保持原文。
-- AI 輸入包含適用的指派、參照的定義／initiative、相關豁免與擷取警示；讀不到的參照明確標示，輸入超過 100 KB 會拒絕而不靜默截斷。模型無法證明實際生效版本、受影響資源、強制執行或合規狀態。
-- 忽略 JSON 物件鍵排序與 ARM `systemData` 差異；保留陣列順序、完整原始資料。
-- 只從 `properties.metadata.deprecated` 判斷官方 deprecated，不從名稱猜測。404「本次查不到」、403「無法存取」分開；顯示直接與 initiative 間接受影響 assignments。
-- 主 assignments／definitions／initiatives 清單失敗不保存快照。Exemption 或引用 definition 的 403／404 會保存明確警示；相關缺失資料不算作新增或移除。
-- 豁免已到期／30 天內到期提醒；owner、狀態、決策備註、到期日與每次更新的稽核紀錄。「治理追蹤」顯示策略名稱、類型、引用定義與所屬訂閱，可直接打開詳情。
-- 快照、差異及完整工作區 JSON 下載，可供備份與外部 Git 流程使用。**不會自動 git init、commit 或推送**。
-- 策略清單搜尋（多個詞需全部符合）、類型切換、分頁（由伺服器分頁，每頁 30 筆）與 JSON 詳情。
-- 進階篩選：官方類別、效果（目前／預設）、可選效果、控制性質、原則類型、生命週期、指派狀態、所屬 Initiative、資源提供者、評估模式、強制模式、範圍層級、豁免類別、到期狀態、審查狀態（依清單類型顯示適用者）。效果與指派狀態由定義內容和指派參數推算，不是即時合規評估。
-- 讀取時顯示進度條與已等待秒數；通知固定在畫面最上層；擷取與匯出有進度對話框。回應以 gzip 壓縮傳輸。
-- 總覽的策略儀表板：依訂閱、效果、官方類別、指派層級、強制模式、審查狀態的圖表，點選即交叉篩選，另有指派數量趨勢與明細。多個訂閱繼承的同一筆指派只計一次。
-- 左側「手動擷取」頁立即撈取指定範圍；「系統設定」頁調整自動擷取間隔並查看下次擷取時間與擷取範圍。
-- 介面可一鍵切換中文／English 與日間／夜間模式（記在瀏覽器；預設英文，主題預設跟隨系統）。新增畫面文字時要在 `public/i18n.js` 補英文，測試會檢查漏翻。
-- 無正式資料時呈現空狀態，不自動種入 demo／mock 資料。
+**Capture**
 
-## 資料與備份
+- Snapshots keep complete assignments (including parameters, notScopes, enforcementMode, overrides and identity), definitions, initiatives and readable exemptions.
+- Subscription, resource group and management group scopes. For the first two you can include child assignments; inherited ones are always included. A management group lists only assignments at the group and above (ARM requires `$filter`, so child subscriptions are not included).
+- A resource group's definition list is read from its subscription, so it may contain definitions the resource group does not use.
+- Assignment and initiative references are followed to capture referenced definitions. All lists follow `nextLink` and remove duplicate IDs; 429 and 5xx get a limited number of retries, with a timeout per request.
+- If the main assignment, definition or initiative list fails, no snapshot is saved. A 403 or 404 on exemptions or a referenced definition is saved as an explicit warning, and the missing data is not counted as added or removed.
 
-App Service 上的資料在 `/home/data/policy-desk`（JSON 檔，重新部署後保留）；本機在 `data\`。不含 token 或 secret。原本機版的 `policy-desk.sqlite` 不會匯入。部署套件以 `.webappignore` 排除 `data\`。
+**Comparison**
 
-備份可用「版本紀錄 → 匯出完整工作區 JSON」。此檔包含快照、審查備註與最近 500 筆稽核紀錄；SHA-256 用於偵測快照內容改變，不是防惡意竄改的數位簽章。匯出檔含組織內部資訊，請妥善保管。
+- "All subscriptions" (the default, also used for the latest changes on the overview) compares two capture times: each subscription against its own earlier version, a shared inherited change listed once. Objects no subscription had before are listed as added (first seen by this tool); unreadable subscriptions are listed as not seen. Use "Single scope" for manually captured scopes.
+- Versions of the same tenant, scope and capture mode can be compared: added, not seen and modified, with JSON pointer paths and before/after values.
+- Assignments and exemptions come first, and you can filter by object type. Changes to names or descriptions only (including definition or initiative parameter descriptions) are counted separately and collapsed; they are not counted as setting changes, but their values, individual explanation and export are kept. If a new name contains Korean and the baseline snapshot of the same object has a name without Korean, the list keeps the baseline name and shows the new one when expanded; nothing is translated otherwise. These labels describe captured differences only and do not prove behaviour is unchanged.
+- The comparison overview counts added, modified and not-seen assignments, exemptions, initiatives and definitions over all setting differences, regardless of list filters. Assignments are grouped by official category, effect and enforcement mode; exemptions show category, related assignment category and expiry; initiatives and definitions are grouped by what changed (members, rules, parameters, governance metadata). The detail list shows the first 20 and says how many remain.
+- Key order in JSON objects and ARM `systemData` differences are ignored; array order and the full raw data are kept.
 
-### 還原工作區
+**AI explanations**
 
-還原不會覆寫現有資料；請先把備份檔放到執行維護命令的機器，再還原到**不存在的新資料目錄**：
+- Admins can explain a single assignment, exemption, initiative or definition change on demand. The differences are computed by code; the model receives only that change and related settings, and never modifies Azure. In all-subscriptions mode one scope that has both snapshots is analysed and shown; related settings may differ between scopes, and a scope that appeared or disappeared without both snapshots cannot be analysed.
+- Admins can also ask for an explanation of the structured comparison overview. It is not called when only names or descriptions differ. Each impact statement must cite the related category summary and does not prove effect or compliance.
+- The overall analysis is one compact model call. On rate limiting it waits as the service suggests and retries a limited number of times. It runs in the background, one at a time per instance; results stay in memory for 30 minutes and are lost on restart.
+- Explanations are produced in the UI language at the time of the request (English or Traditional Chinese); rerun after switching. Evidence and resource names stay in their original language.
+- Model input includes applicable assignments, referenced definitions and initiatives, related exemptions and capture warnings. Unreadable references are marked, and input over 100 KB is refused rather than silently truncated. The model cannot establish the effective version, affected resources, enforcement or compliance.
+
+**Risks, reviews and export**
+
+- Deprecation comes only from `properties.metadata.deprecated`, never guessed from names. 404 "not found this time" and 403 "no access" are listed separately, with directly and indirectly (through initiatives) affected assignments.
+- Reminders for expired and soon-to-expire (30 days) exemptions; owner, status, decision note, due date and an audit record of each change.
+- Snapshots cannot be updated or deleted through the API, carry a SHA-256 integrity check and can have a note.
+- Snapshots, differences and the whole workspace download as JSON for backup or your own Git process. **Nothing is committed or pushed automatically.**
+
+**Interface**
+
+- Policy list search (all words must match), type switch, server-side paging (30 per page) and JSON details.
+- Advanced filters: official category, effect (current or default), allowed effects, control type, policy type, lifecycle, assignment status, initiative, resource provider, evaluation mode, enforcement mode, scope level, exemption category, expiry and review status (shown where relevant). Effect and assignment status are derived from definitions and assignment parameters, not live compliance evaluation.
+- Policy dashboard with cross-filtering charts, an assignment count trend and a detail table. An assignment inherited by several subscriptions is counted once.
+- Progress bar with elapsed seconds while loading, notifications on top, progress dialog for capture and export; responses are gzip compressed.
+- One-click English/Traditional Chinese and light/dark switching, remembered in the browser (default English; theme follows the system). New UI text needs an English entry in `public/i18n.js`; a test checks for missing ones.
+- With no real data the app shows empty states; it never seeds demo data.
+
+## Data and backup
+
+On App Service the data is in `/home/data/policy-desk` (JSON files, kept across redeployments); locally it is in `data\`. It contains no tokens or secrets. A `policy-desk.sqlite` from the old local version is not imported. `.webappignore` excludes `data\` from the deployment package.
+
+Back up with History → "Export whole workspace (JSON)". The file contains snapshots, review notes and the latest 500 audit records. The SHA-256 detects changed snapshot content; it is not a tamper-proof signature. Exports contain internal information, so keep them safe.
+
+### Restoring a workspace
+
+Restoring never overwrites existing data. Put the backup on the machine running the command and restore into a **new data folder that does not exist**:
 
 ```powershell
 npm run maintenance -- restore --backup .\policy-workspace-2026-12-30.json --data-dir .\data-restored
 ```
 
-命令會逐筆串流讀取及驗證快照雜湊，確認同一 tenant，完成後才將暫存目錄改名為目標目錄。若在 App Service 復原，先把備份檔安全地放到主控台可讀取的位置並停止應用程式；將 `/home/data/policy-desk` 改名為同層的回復用目錄，再把維護命令的目標設為 `/home/data/policy-desk`。驗證還原結果並重新啟動後，先保留回復用目錄，確認正常再另行清理。不要把匯出檔提交到 Git 或放進部署套件。
+The command streams and verifies every snapshot hash, confirms a single tenant, and renames the temporary folder to the target only when done. To restore on App Service, place the backup where the console can read it, stop the app, rename `/home/data/policy-desk` to a sibling rollback folder, and restore with `/home/data/policy-desk` as the target. Verify and restart, and keep the rollback folder until you are sure. Do not commit exports to Git or include them in the deployment package.
 
-### 快照保留與封存
+### Snapshot retention and archiving
 
-保留清理預設只預覽、不刪除；依 tenant、scope 及擷取模式分組，保留每組最新 N 個版本（預設 30）。先檢視預覽，再指定一個新的、位於資料目錄之外的封存路徑並加上 `--apply`。工具會先驗證並複製待清理快照及摘要到封存目錄，封存完成後才移除原檔；封存路徑應位於受保護的備份位置。
+Pruning is a preview by default and deletes nothing. It groups by tenant, scope and capture mode and keeps the newest N versions per group (default 30). After reviewing the preview, give a new archive path outside the data folder and add `--apply`. The tool verifies and copies the snapshots to be removed, and deletes the originals only after archiving succeeds. Keep the archive in a protected backup location.
 
 ```powershell
-# 預覽：不會變更任何資料
+# Preview: changes nothing
 npm run maintenance -- prune --data-dir <data-dir> --tenant-id <tenant-id> --keep-per-scope 30
 
-# 確認預覽及封存位置後才套用
+# Apply only after checking the preview and archive location
 npm run maintenance -- prune --data-dir <data-dir> --tenant-id <tenant-id> --keep-per-scope 30 --archive-dir <new-archive-dir> --apply
 ```
 
-如需從封存救回已清理的版本，將封存目錄中的 `.json` 與 `.summary` 檔案複製回該資料目錄的 `snapshots` 子目錄；請先停止應用程式。清理後，已移除版本不再參與畫面上的差異與時間點比對。此功能不會自動排程清理，也不會自動刪除封存檔。
+To bring pruned versions back, stop the app and copy the archived `.json` and `.summary` files back into the `snapshots` subfolder. Removed versions no longer take part in comparisons. Pruning is never scheduled automatically and archives are never deleted.
 
-## 限制與判讀
+## Limits
 
-- 單一執行個體；請勿擴充為多個 instance（資料檔沒有跨執行個體鎖定）。
-- 頁面在首次擷取完成前每 10 秒自動更新；之後請重新整理以看到排程擷取的新版本。
-- Azure public cloud only；不支援 sovereign cloud。
-- 擷取是多個 API 呼叫（主要清單同時讀取），不是同一時間點的交易一致性快照，保留開始及完成時間。不要將「本次未見」直接解讀為已刪除或永久汰除，權限與可見性也可能改變。
-- Definitions 保存當次 GET／list 回傳的目前 body；保留 assignments 的 `definitionVersion` 與 initiatives 的 reference version。尚未解析 wildcard 到實際有效版本，也不擷取所有歷史 definition versions。Initiative 可保存 API 展開的 latest／effective reference version。
-- 不包含 Policy Insights compliance state、remediation、activity log 或 Azure RBAC 權限審計；這是**策略設定與生命週期追蹤**，不是即時合規證明。
-- AI 解讀透過 App Service 的 VNet Integration 呼叫新建的私人模型；只有 DNS 全部解析為 RFC1918 私有 IPv4 才會連線，不接受公網位址或公網備援。此限制針對模型呼叫，既有的 ARM、身分驗證等相依連線不因而自動私有化。輸入包含部分策略與相關指派，請先確認組織資料處理政策；超過大小限制會拒絕分析而非靜默截斷。
-- 部署後須從 App Service 實際網路環境確認模型主機名稱解析到預期 Private Endpoint IP、Private Endpoint 已核准、模型公網存取已停用，並測試 Managed Identity 的模型呼叫；Bicep 編譯成功不代表私有連線或模型配額已驗證。
+- Single instance only; do not scale out (data files have no cross-instance locking).
+- The page refreshes every 10 seconds until the first capture finishes; after that, reload to see new scheduled versions.
+- Azure public cloud only; sovereign clouds are not supported.
+- A capture is several API calls (main lists read concurrently), not a transactionally consistent point in time; start and end times are kept. Do not read "not seen" as deleted or permanently retired: permissions and visibility can change.
+- Definitions keep the current body returned at capture time; assignment `definitionVersion` and initiative reference versions are kept. Wildcards are not resolved to effective versions and historical definition versions are not captured. Initiatives may keep the latest or effective reference version expanded by the API.
+- No Policy Insights compliance state, remediation, activity log or Azure RBAC audit: this tracks **policy settings and lifecycle** and is not proof of compliance.
+- AI explanations call the new private model through App Service VNet Integration, and connect only when DNS resolves entirely to RFC1918 private IPv4 addresses, with no public fallback. This covers the model call only; other dependencies such as ARM and authentication are not made private by it. Input includes parts of policies and related assignments, so check your data processing policy first.
+- After deploying, verify from the App Service network that the model host name resolves to the expected Private Endpoint IP, the Private Endpoint is approved, public access on the model is disabled, and a managed identity call to the model works. A successful Bicep build does not verify connectivity or quota.
 
-## 移除
+## Removal
 
-`azd down` 不會刪除 Entra App registration，也不會刪除訂閱層級的自訂角色與角色指派（以及您手動建立的指派），請另行移除。
+`azd down` does not delete the Entra app registration, the subscription-level custom roles and role assignments, or assignments you created by hand; remove those separately.
 
 ```powershell
-azd down --purge   # 連同軟刪除的 Azure OpenAI 資源一併清除；App 上的快照與備註也會消失，請先匯出
+azd down --purge   # also purges the soft-deleted Azure OpenAI resource; snapshots and notes on the app are lost, so export first
 ```
 
-## 驗證
+## Verification
 
 ```powershell
 npm run check
 npm test
 ```
 
-測試覆蓋快照差異、內容指紋、汰除證據、分頁／重試／錯誤、重啟持久化、CSRF／Host、RBAC 角色授權與快取、查詢失敗或未設定時拒絕服務、擷取／比對／notes／匯出、tenant 隔離，以及部署端點開放腳本的防呆。測試使用模擬的 ARM 回應。
-角色查詢、四個 Policy 清單 API（訂閱）與 management group 的 assignments／exemptions `atScope()` 清單已用使用者身分對真實 ARM 唯讀確認；部署後的 App 以 Managed Identity 擷取訂閱成功，Easy Auth 瀏覽器登入（Admin）正常，重新部署重啟後內容沒變時不重複建版本。尚未實測：Reader 角色與未指派帳號在線上的行為。若部署後所有人都看到 `Sign-in required`，先查登入資訊中的 object ID claim。
+Tests cover snapshot comparison, content fingerprints, deprecation evidence, paging, retries and errors, persistence across restarts, CSRF and Host checks, RBAC authorization and caching, refusing service when lookups fail or are unconfigured, capture, comparison, notes and export, tenant isolation, and the safeguards of the deployment endpoint script. Tests use simulated ARM responses.
 
-## 官方來源
+The role lookup, the four policy list APIs (subscription) and the management group `atScope()` lists for assignments and exemptions were checked read-only against real ARM with a user identity. On the deployed app, managed identity capture of a subscription and Easy Auth browser sign-in (Admin) work, and a restart with unchanged content creates no new version. Not yet tested: the Reader role and unassigned accounts on the live site. If everyone sees `Sign-in required` after deployment, check the object ID claim in the sign-in details first.
 
-已透過 Microsoft Learn MCP 查閱：
+## Official sources
 
 - [App Service private endpoint](https://learn.microsoft.com/en-us/azure/app-service/overview-private-endpoint)
 - [List Azure role assignments (REST)](https://learn.microsoft.com/azure/role-based-access-control/role-assignments-list-rest#list-role-assignments)
